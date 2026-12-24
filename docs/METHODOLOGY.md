@@ -8,7 +8,7 @@ Contents: [pipeline](#pipeline) · [domestic AS](#domestic-as) · [layers](#laye
 [foreign upstreams](#foreign-upstreams) · [stub bundles](#stub-bundles) · [links](#links) ·
 [AS types](#as-types) · [users and addresses](#users-and-addresses) · [state ownership](#state-ownership) ·
 [other fields](#other-fields) · [flow model](#flow-model) · [brief](#brief) · [layout](#layout) ·
-[edge bundling](#edge-bundling) · [validation](#validation) · [limits](#limits)
+[comparison](#comparison) · [edge bundling](#edge-bundling) · [validation](#validation) · [limits](#limits)
 
 ## Pipeline
 
@@ -221,6 +221,36 @@ The Brief turns the flow into sentences:
 - **Foreign countries:** the countries of the foreign upstreams, by share.
 - **No foreign upstream:** the share that ends at networks with no providers.
 
+## Comparison
+
+The comparison puts two countries, A and B, into one flow. It runs the [flow model](#flow-model)
+for each country separately and keeps two columns of each: exit networks and the foreign upstream
+behind each exit.
+
+- **Each side is normalised to its own country.** A band's height is its share of that country's
+  users (or addresses). The same share is the same height on both sides, so a small country and a
+  large one can be read on one scale.
+- **The middle column** holds the foreign upstreams, in three groups: used only by A, used by both,
+  used only by B. Within a group they are ordered by share. Up to 5 upstreams per one sided group
+  and 8 shared ones are named; the rest are summed into "Other foreign upstreams". "No foreign
+  upstream" collects the share that ends at networks with no providers.
+- **Up to 8 exit networks** per side are named; the rest are "Other exits".
+- **Dependence on the other country.** An upstream of A that is a domestic network of B (by the
+  same definition of domestic, geolocated by default) is drawn with a dashed border. The header's
+  "leaves through networks in B" is the share of A that reaches such upstreams. It counts only the
+  first foreign hop: if A buys from a carrier that itself buys from B, that is not counted.
+- **Shared upstreams.** The header gives how many foreign upstreams both countries use, and what
+  share of each country leaves through them. A carrier that both depend on heavily is a shared
+  point of failure.
+
+Read the dependence figure with the geolocation caveat in mind: a global carrier counts as a network
+of the country where most of its addresses geolocate. China's large "share through networks in the
+United States", for example, comes from carriers such as Cogent and Level 3 whose address space
+sits mostly in the US.
+
+Code: `Snapshot.compare`, `frontend/src/compareLayout.ts`, `frontend/src/components/CompareFlow.tsx`,
+tests in `tests/test_compare.py` and `frontend/tests/unit/compare*.test.*`.
+
 ## Layout
 
 The hierarchy is laid out on the server, so the browser only draws.
@@ -283,5 +313,7 @@ A snapshot that fails stays out of service, and the previous one keeps serving.
 - **State ownership is from 2019 and 2020.** Ownership has changed in some countries since then.
 - **AS level only.** The tool does not see routers, links inside an AS, or middleboxes.
 - **The flow is a model.** Equal splitting is a simplification. It shows dependence, not traffic.
+- **Cross country dependence counts the first foreign hop only**, and a carrier's country is where
+  most of its addresses geolocate.
 - **Snapshots are weekly; CAIDA is monthly.** Most weeks update geolocation, types and users on the
   same month of relationships.

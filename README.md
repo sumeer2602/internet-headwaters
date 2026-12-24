@@ -69,6 +69,7 @@ More in [docs/MOTIVATION.md](docs/MOTIVATION.md), including a comparison with ex
 |---|---|
 | **Hierarchy** | Layered graph: foreign upstreams, gateways, backbone by depth, edge. Each layer sits in its own band, marked by rulers that zoom with the graph. Colour by type or layer, size by users or addresses, optional edge bundling. |
 | **Flow** | Sankey diagram: foreign countries, foreign upstreams, exit networks, domestic networks. |
+| **Comparison** | Two countries in one flow: each one's exit networks on its side, the foreign upstreams they reach in the middle, split into those only one uses and those both use. Shows how much of one country leaves through the other's networks. |
 | **Brief** | Plain language summary: exit networks and their shares, state owned share, main foreign countries. |
 | **AS card** | Click any network: type votes per source, users, addresses, cone, geolocation, providers, peers, customers, sibling ASes, state ownership with its source. |
 | **Exports** | PNG (or SVG for the flow), CSV, GraphML and JSON for every country view. |
@@ -79,6 +80,8 @@ A visit without a country in the URL opens on the visitor's own country (see [AR
 | Flow view | AS card |
 |---|---|
 | ![Flow view](docs/img/flow-pk.png) | ![AS card](docs/img/card-ir.png) |
+
+![Afghanistan compared with Pakistan](docs/img/compare-af-pk.png)
 
 ## Quick start
 
@@ -129,8 +132,8 @@ Open http://127.0.0.1:8100. For frontend work with hot reload, keep uvicorn runn
 ```bash
 .venv/bin/python -m pytest -q --ignore tests/test_exhaustive.py --ignore tests/test_refresh.py  # fast, seconds
 .venv/bin/python -m pytest -q                       # everything, about 4 minutes with a snapshot and raw data
-cd frontend && npm test                             # 53 unit and component tests
-npx playwright install chromium && npm run e2e      # 21 browser tests against a local server
+cd frontend && npm test                             # 70 unit and component tests
+npx playwright install chromium && npm run e2e      # 23 browser tests against a local server
 ```
 
 Tests that need a real snapshot or raw data skip themselves when it is missing, so a fresh clone

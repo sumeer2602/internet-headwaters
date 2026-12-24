@@ -49,7 +49,7 @@ cd frontend && npm run dev            # http://127.0.0.1:5173, proxies /api to p
 | `.venv/bin/python -m pytest -q` | Also every country in every mode, the validation gate, the refresh pipeline | A snapshot, raw data for `test_refresh.py` | about 4 minutes |
 | `cd frontend && npm test` | vitest: state, formats, exports, bundling, every component | Nothing | seconds |
 | `cd frontend && npm run build` | TypeScript type check and production build | Nothing | seconds |
-| `cd frontend && npx playwright install chromium && npm run e2e` | 21 browser tests that click through every control and fail on any console error | A snapshot and a build | about 1.5 minutes |
+| `cd frontend && npx playwright install chromium && npm run e2e` | 23 browser tests that click through every control and fail on any console error | A snapshot and a build | about 1.5 minutes |
 | `BASE_URL=https://... npm run e2e` | The same against a deployed site | | |
 
 Tests that need data skip themselves when it is missing. CI runs the fast backend tests, the
@@ -61,6 +61,7 @@ Where tests live:
 |---|---|
 | `tests/test_country.py` | Roles, layers, bundles, stub modes, hidden upstreams, layout, AS card, search |
 | `tests/test_flow.py` | Equal split shares, conservation, cycles, empty countries |
+| `tests/test_compare.py` | Comparison flow: shared and one sided upstreams, dependence on the other country, conservation per side, symmetry, caps |
 | `tests/test_astypes.py` | Every source mapping and the vote |
 | `tests/test_api.py`, `tests/test_exhaustive.py` | The API and every country on the real snapshot, bad inputs, fuzzed search, path traversal |
 | `tests/test_public.py` | Headers, gzip, precomputed views, rate limits, proxy trust, hot swap |

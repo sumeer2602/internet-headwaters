@@ -7,6 +7,7 @@ const shots = [
   ["hierarchy-pk.png", "/?cc=PK", null],
   ["flow-pk.png", "/?cc=PK&view=flow", null],
   ["card-ir.png", "/?cc=IR&color=layer&as=12880", ".drawer h2"],
+  ["compare-af-pk.png", "/?cc=AF&view=flow&vs=PK", ".cmp-mid-node"],
 ];
 
 const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });

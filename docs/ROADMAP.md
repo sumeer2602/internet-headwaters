@@ -18,10 +18,11 @@ starting anything large so we can agree on the approach.
 - Edge bundling.
 - Layer bands with rulers that zoom with the graph, larger layer titles, Helvetica font stack.
 - Open on the visitor's country (from Cloudflare's country header) when the URL names none.
+- Comparison flow of two countries: shared and one sided foreign upstreams, dependence on each other.
 
 **Public release (December 2026)**
 - Hardened API for anonymous traffic, data attribution, weekly validated refresh with hot swap.
-- 99 backend tests, 53 frontend unit tests, 21 browser tests.
+- 105 backend tests, 70 frontend unit tests, 23 browser tests.
 
 ## Next: chokepoints and coverage
 

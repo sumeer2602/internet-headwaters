@@ -64,6 +64,8 @@ There is no database server, no queue and no build step on the server besides `n
 | `components/BriefText.tsx` | The plain language brief |
 | `components/GraphView.tsx` | The Sigma hierarchy: colours, sizes, labels, hover and focus, layer gutter, bundled edges, zoom |
 | `components/Flow.tsx` | The Sankey flow view |
+| `components/CompareFlow.tsx` | The comparison flow of two countries |
+| `compareLayout.ts` | Layout of the comparison flow: boxes, ribbons, shared scale (unit tested) |
 | `components/AsCard.tsx` | The AS card drawer |
 | `bundling.ts` | Edge bundling geometry |
 | `rulers.ts` | Layer bands and their rulers (one band per layer, tiling the drawing) |
@@ -102,6 +104,7 @@ All endpoints are `GET`, return JSON and are documented live at `/api/docs`.
 | `/api/meta` | | Snapshot name, the raw file per source |
 | `/api/countries` | `mode=geo\|reg` | Countries with their number of ASes |
 | `/api/country/{CC}` | `mode=geo\|reg`, `stubs=bundle\|all\|none`, `p2p=true\|false`, `size_by=users\|v4` | The country view (below) |
+| `/api/compare` | `a`, `b` (two different country codes), `mode`, `size_by` | The comparison flow: `a` and `b` summaries (exit concentration, state owned exits, `via_other_share`, `shared_share`), `exits` per side, `middle` upstreams with `a_share`, `b_share`, `group` and `home`, and `links` per side |
 | `/api/as/{asn}` | `cc` (context country), `mode` | The AS card: every `asn` column, `geo_top`, `users` per country, `providers`, `customers`, `peers` (each with `domestic`), `siblings` |
 | `/api/search` | `q` (1 to 80 characters) | Up to 20 ASes by number or name, largest cone first |
 
@@ -130,7 +133,7 @@ snapshot exists.
   precomputed views, not from more processes.
 - **Precomputed views.** For every country and both modes, the default view is serialised once and
   gzipped (about 20 s per snapshot). These are served directly with `Content-Encoding: gzip`.
-- **On demand views.** Other settings are computed with at most two at a time, cached (512 views,
+- **On demand views.** Other settings and comparisons are computed with at most two at a time, cached (512 views,
   least recently used first out), and limited to 30 new computations per client per minute.
 - **Rate limit.** 600 API requests per client per minute. Behind a trusted proxy the client is taken
   from `CF-Connecting-IP`; the header is ignored from any other address.
@@ -157,6 +160,7 @@ Everything that defines a view lives in the URL, so links can be shared and the 
 | `color` | `layer` | type |
 | `view` | `flow` | hierarchy |
 | `bundle` | `1` turns on edge bundling | off |
+| `vs` | a second country code: the Flow view becomes a comparison | none |
 | `as` | an AS number: opens its card | none |
 
 The side panel width is stored per browser in `localStorage`.
