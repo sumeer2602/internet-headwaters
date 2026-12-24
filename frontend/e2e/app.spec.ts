@@ -69,19 +69,19 @@ test("loads the default country with all panels and no errors", async ({ page })
 test("country picker filters, picks by click and by Enter", async ({ page }) => {
   await page.goto("/?cc=PK");
   await ready(page);
-  await page.locator(".picker-btn").click();
+  await page.locator(".topbar .picker-btn").click();
   await page.getByPlaceholder("Country or code").fill("iran");
   await page.keyboard.press("Enter");
   await expect(page.locator(".rail h1")).toHaveText(/Iran/);
   expect(page.url()).toContain("cc=IR");
-  await page.locator(".picker-btn").click();
+  await page.locator(".topbar .picker-btn").click();
   await page.getByPlaceholder("Country or code").fill("bhut");
   await page.locator(".picker-list button").first().click();
   await expect(page.locator(".rail h1")).toHaveText("Bhutan");
   // Escape closes the picker without changing the country.
-  await page.locator(".picker-btn").click();
+  await page.locator(".topbar .picker-btn").click();
   await page.keyboard.press("Escape");
-  await expect(page.locator(".picker-pop")).toHaveCount(0);
+  await expect(page.locator(".topbar .picker-pop")).toHaveCount(0);
   await expect(page.locator(".rail h1")).toHaveText("Bhutan");
 });
 
@@ -204,7 +204,7 @@ test("flow view draws, links open cards, and survives country switches", async (
   await expect(page.locator(".drawer h2")).toBeVisible();
   await page.locator(".drawer .close").click();
   for (const cc of ["Iran", "Bhutan", "Germany"]) {
-    await page.locator(".picker-btn").click();
+    await page.locator(".topbar .picker-btn").click();
     await page.getByPlaceholder("Country or code").fill(cc);
     await page.keyboard.press("Enter");
     await ready(page);
@@ -351,7 +351,7 @@ test("a bad country shows an error and the app recovers", async ({ page }) => {
   await page.goto("/?cc=XX");
   await expect(page.locator(".error.banner")).toContainText(/No ASes found/i);
   errors = errors.filter((e) => !/404/.test(e));
-  await page.locator(".picker-btn").click();
+  await page.locator(".topbar .picker-btn").click();
   await page.getByPlaceholder("Country or code").fill("pakistan");
   await page.keyboard.press("Enter");
   await graphReady(page);
@@ -363,7 +363,7 @@ test("rapid country switching ends on the last choice", async ({ page }) => {
   await page.goto("/?cc=PK");
   await graphReady(page);
   for (const cc of ["United States", "Bhutan", "Iran", "Germany", "China"]) {
-    await page.locator(".picker-btn").click();
+    await page.locator(".topbar .picker-btn").click();
     await page.getByPlaceholder("Country or code").fill(cc);
     await page.keyboard.press("Enter");
   }
@@ -396,7 +396,7 @@ for (const [name, w, h] of [["14 inch", 1512, 982], ["16 inch", 1728, 1117], ["1
     expect(top.height).toBeLessThanOrEqual(60);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
-    for (const sel of [".picker-btn", ".search input", ".tb-btn.clear", ".canvas-switch", ".drawer"]) {
+    for (const sel of [".topbar .picker-btn", ".search input", ".tb-btn.clear", ".canvas-switch", ".drawer"]) {
       const b = (await page.locator(sel).first().boundingBox())!;
       expect(b.x + b.width).toBeLessThanOrEqual(w + 1);
       expect(b.y).toBeGreaterThanOrEqual(0);
@@ -482,4 +482,70 @@ test("the page uses the Helvetica stack", async ({ page }) => {
   const ff = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
   expect(ff).toContain("Helvetica Neue");
   expect(ff).not.toContain("Inter");
+});
+
+test("comparison flow: pick, swap, open cards, end, and deep links", async ({ page }) => {
+  await page.goto("/?cc=AF&view=flow");
+  await ready(page);
+  await page.getByText("Compare with…").click();
+  await page.locator(".cmp-picker input").fill("pakis");
+  await page.locator(".cmp-picker input").press("Enter");
+  await expect(page.locator(".cmp-mid-node").first()).toBeVisible({ timeout: 20_000 });
+  expect(page.url()).toContain("cc=AF");
+  expect(page.url()).toContain("vs=PK");
+  await expect(page.locator(".cmp-side").first()).toContainText("leaves through networks in Pakistan");
+  const ribbons = await page.locator(".cmp-ribbon").count();
+  expect(ribbons).toBeGreaterThan(10);
+  // Afghanistan depends on a Pakistani network: it is drawn dashed in the middle column.
+  await expect(page.locator('.cmp-mid-node rect[stroke-dasharray="4 3"]').first()).toBeVisible();
+  // Every box sits inside the drawing.
+  const area = (await page.locator(".cmp-area").boundingBox())!;
+  for (const b of await page.locator(".cmp-mid-node > rect:first-child").all()) {
+    const r = (await b.boundingBox())!;
+    expect(r.y).toBeGreaterThanOrEqual(area.y - 1);
+    expect(r.y + r.height).toBeLessThanOrEqual(area.y + area.height + 1);
+  }
+  // Hover, then click a named upstream: the AS card opens.
+  const named = page.locator(".cmp-mid-node.click").first();
+  await named.hover();
+  await named.click();
+  await expect(page.locator(".drawer h2")).toBeVisible();
+  await page.keyboard.press("Escape");
+  // Swap the two countries.
+  await page.getByTitle("Swap the two countries").click();
+  await expect(page.locator(".rail h1")).toHaveText("Pakistan");
+  expect(page.url()).toContain("cc=PK");
+  expect(page.url()).toContain("vs=AF");
+  await expect(page.locator(".cmp-side").first()).toContainText("Pakistan");
+  // The hierarchy ignores the comparison; back in flow it returns.
+  await page.getByRole("button", { name: "Hierarchy" }).click();
+  await graphReady(page);
+  await page.getByRole("button", { name: "Flow" }).click();
+  await expect(page.locator(".cmp-mid-node").first()).toBeVisible();
+  // Making the comparison country the main one ends the comparison.
+  await page.locator(".topbar .picker-btn").first().click();
+  await page.locator(".topbar .picker-pop input").fill("Afghanistan");
+  await page.locator(".topbar .picker-pop input").press("Enter");
+  await expect(page.locator(".rail h1")).toHaveText("Afghanistan");
+  expect(page.url()).not.toContain("vs=");
+  await expect(page.locator(".flow-node").first()).toBeVisible();
+  // Deep link with the largest pair, then end it with ✕.
+  await page.goto("/?cc=US&view=flow&vs=CN");
+  await expect(page.locator(".cmp-mid-node").first()).toBeVisible({ timeout: 20_000 });
+  await page.getByTitle("End the comparison").click();
+  expect(page.url()).not.toContain("vs=");
+  await expect(page.locator(".flow-node").first()).toBeVisible();
+});
+
+test("comparison with a bad or equal country falls back cleanly", async ({ page }) => {
+  await page.goto("/?cc=PK&view=flow&vs=PK");
+  await ready(page);
+  await expect(page.locator(".flow-node").first()).toBeVisible();
+  expect(page.url()).not.toContain("vs=");
+  await page.goto("/?cc=PK&view=flow&vs=XX");
+  await ready(page);
+  await expect(page.locator(".cmp-area .error")).toContainText("no ASes found for XX");
+  errors = errors.filter((e) => !e.includes("404"));
+  await page.getByTitle("End the comparison").click();
+  await expect(page.locator(".flow-node").first()).toBeVisible();
 });
