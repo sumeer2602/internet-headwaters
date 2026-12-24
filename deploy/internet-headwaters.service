@@ -1,12 +1,22 @@
 [Unit]
-Description=internet-headwaters API and frontend (bound to the tailscale IP only, not the public interface)
+Description=Internet Headwaters API and frontend
 After=network-online.target
 StartLimitIntervalSec=0
 
+# Install as a systemd user unit (no root needed):
+#   cp deploy/internet-headwaters.service ~/.config/systemd/user/
+#   edit the paths and the listen address below, then
+#   systemctl --user daemon-reload && systemctl --user enable --now internet-headwaters
+#   loginctl enable-linger $USER     # keep it running after you log out (needs root once)
+#
+# Listen address: keep it private. 127.0.0.1 behind a reverse proxy or tunnel on the same host, or a
+# VPN address (for example a Tailscale IP) to share it on a private network. Never 0.0.0.0 on a host
+# with a public IP. If the address is not up yet at boot the bind fails and systemd retries.
+# Settings such as HEADWATERS_TRUSTED_PROXIES can go in .env in the repo root (see .env.example).
+
 [Service]
-WorkingDirectory=%h/research/internet-headwaters
-# 100.66.150.1 is workstation's tailscale IPv4. If tailscale is not up yet at boot the bind fails and systemd retries.
-ExecStart=%h/research/internet-headwaters/.venv/bin/uvicorn headwaters.api:app --host 100.66.150.1 --port 8100 --workers 1 --log-level info
+WorkingDirectory=%h/internet-headwaters
+ExecStart=%h/internet-headwaters/.venv/bin/uvicorn headwaters.api:app --host 127.0.0.1 --port 8100 --workers 1 --log-level info
 Restart=always
 RestartSec=10
 

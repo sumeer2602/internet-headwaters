@@ -1,7 +1,23 @@
 import type { AsCard, Brief, Country, CountryView, Settings } from "./types";
 
-async function get<T>(path: string): Promise<T> {
-  const r = await fetch(path);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** GET with one quiet retry when the network drops (Wi-Fi switch, VPN reconnect) or the server is briefly busy. */
+async function get<T>(path: string, retries = 2): Promise<T> {
+  let r: Response;
+  try {
+    r = await fetch(path);
+  } catch (e) {
+    if (retries > 0) {
+      await sleep(600);
+      return get<T>(path, retries - 1);
+    }
+    throw new Error("Network error. Check your connection and try again.");
+  }
+  if ((r.status === 502 || r.status === 503 || r.status === 504) && retries > 0) {
+    await sleep(1500);
+    return get<T>(path, retries - 1);
+  }
   if (!r.ok) {
     let detail = r.statusText;
     try {

@@ -233,3 +233,8 @@ blockquote footer { margin-top: 6px; color: var(--muted); font-size: 10.5px; }
   .search { width: 190px; }
   .picker-btn { width: 170px; }
 }
+
+/* data attribution under the brief (required by IPinfo Lite's CC BY-SA licence) */
+.attribution { font-size: 11px; line-height: 1.5; color: var(--muted, #94a3b8); margin: 10px 0 4px; }
+.attribution a { color: inherit; text-decoration: underline; text-decoration-color: #475569; }
+.attribution a:hover { color: #e2e8f0; }

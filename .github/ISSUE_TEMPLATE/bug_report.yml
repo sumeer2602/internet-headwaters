@@ -1,0 +1,30 @@
+name: Bug report
+description: Something in the app or the code does not work
+labels: [bug]
+body:
+  - type: input
+    id: url
+    attributes:
+      label: URL
+      description: The page URL when it happened. It holds the whole view state (country, settings, selected AS).
+      placeholder: https://internet-headwaters.sumeer.net/?cc=PK&view=flow
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open ...\n2. Click ...\n3. See ..."
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and screen size
+      placeholder: Firefox 140, 1512x982
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshot, console errors or logs

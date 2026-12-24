@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://github.com/sumeer2602/internet-headwaters/security/advisories/new
+    about: Report vulnerabilities privately, not as a public issue.
+  - name: How the numbers are computed
+    url: https://github.com/sumeer2602/internet-headwaters/blob/main/docs/METHODOLOGY.md
+    about: Definitions of layers, types, users and the flow model.

@@ -1,7 +1,9 @@
 """Build one snapshot database from raw files.
 
-The snapshot is named after the CAIDA relationship date and written to
-data/snapshots/<YYYYMMDD>.sqlite. Other sources use their latest raw file on disk.
+The snapshot is named after the day it was built (UTC) and written to
+data/snapshots/<YYYYMMDD>.sqlite. CAIDA files are monthly, the other sources are fresher, so a
+weekly build gets new ipinfo, PeeringDB, RouteViews and APNIC data even when CAIDA has not moved.
+Each source uses its latest raw file on disk; the dates of all of them are kept in the meta table.
 
 Usage:
     python -m headwaters.build                # build from the latest raw files
@@ -216,7 +218,7 @@ CREATE TABLE country (cc TEXT PRIMARY KEY, name TEXT);
 """
 
 
-def build(rel_date: str | None = None, out_dir: Path = SNAPSHOTS) -> Path:
+def build(rel_date: str | None = None, out_dir: Path = SNAPSHOTS, name: str | None = None) -> Path:
     t0 = time.time()
     src = {s: latest_on_disk(s, rel_date if s.startswith("caida") else None)
            for s in ("caida_rel2", "caida_ppdc", "caida_as2org", "pfx2as", "ipinfo_lite", "ipinfo_asn",
@@ -226,7 +228,8 @@ def build(rel_date: str | None = None, out_dir: Path = SNAPSHOTS) -> Path:
         raise SystemExit("no CAIDA as-rel2 file on disk; run python -m headwaters.fetch first")
     if missing:
         print(f"[warn] missing sources, building without them: {missing}")
-    snap = src["caida_rel2"].parent.name
+    rel = src["caida_rel2"].parent.name
+    snap = name or time.strftime("%Y%m%d", time.gmtime())
 
     def log(msg):
         print(f"[{time.time() - t0:6.1f}s] {msg}", flush=True)
@@ -294,7 +297,7 @@ def build(rel_date: str | None = None, out_dir: Path = SNAPSHOTS) -> Path:
     db.executemany("INSERT INTO country VALUES (?,?)", cc_names.items())
     sources = {s: (str(p.relative_to(RAW)) if p else None) for s, p in src.items()}
     db.executemany("INSERT INTO meta VALUES (?,?)", [
-        ("snapshot", snap), ("built_at", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())),
+        ("snapshot", snap), ("caida_date", rel), ("built_at", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())),
         ("sources", json.dumps(sources)),
     ])
     db.executescript("""
@@ -312,8 +315,11 @@ def build(rel_date: str | None = None, out_dir: Path = SNAPSHOTS) -> Path:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--rel", help="CAIDA as-rel2 date YYYYMMDD (default: latest on disk)")
+    ap.add_argument("--name", help="snapshot name (default: today's UTC date YYYYMMDD)")
+    ap.add_argument("--out", type=Path, default=SNAPSHOTS, help="output folder (default: data/snapshots)")
     args = ap.parse_args(argv)
-    build(args.rel)
+    args.out.mkdir(parents=True, exist_ok=True)
+    build(args.rel, args.out, args.name)
     return 0
 
 

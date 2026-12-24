@@ -3,7 +3,8 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
-  server: { proxy: { "/api": "http://100.66.150.1:8100" } },
+  // Dev server: forwards /api to a running backend (HEADWATERS_API, default the local one).
+  server: { proxy: { "/api": process.env.HEADWATERS_API ?? "http://127.0.0.1:8100" } },
   build: { chunkSizeWarningLimit: 1500 },
   test: {
     environment: "jsdom",

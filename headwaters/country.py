@@ -1,6 +1,6 @@
 """Load a snapshot into memory and compute country views.
 
-Concepts (see docs/DESIGN.md section 4):
+Concepts (see docs/METHODOLOGY.md):
 - Domestic AS: geolocated majority country (mode="geo", default) or registered country (mode="reg").
 - Layers: foreign upstreams, gateways, backbone (by p2c depth below the gateways), edge (stubs).
 - Stub bundles: small stubs are grouped under their primary provider so big countries stay readable.

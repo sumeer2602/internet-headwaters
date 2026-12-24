@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 // E2E tests drive a real Chromium against the real API and snapshot.
 // Local:   npx playwright test            (starts uvicorn on 8111 from the repo root)
-// Remote:  BASE_URL=http://100.66.150.1:8100 npx playwright test
+// Remote:  BASE_URL=https://internet-headwaters.sumeer.net npx playwright test
 const remote = process.env.BASE_URL;
 const port = 8111;
 
@@ -12,7 +12,8 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   fullyParallel: false,
   workers: 2,
-  retries: 0,
+  // Remote runs cross real networks: retry once, and Playwright reports any test that needed it as "flaky".
+  retries: remote ? 1 : 0,
   reporter: [["list"]],
   use: {
     baseURL: remote ?? `http://127.0.0.1:${port}`,

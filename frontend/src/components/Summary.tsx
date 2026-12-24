@@ -131,6 +131,17 @@ export default function Summary({ view, sizeBy, highlightType, setHighlightType,
                 ))}
               </details>
             )}
+            <p className="attribution">
+              Data: <a href="https://www.caida.org/catalog/datasets/as-relationships/" target="_blank" rel="noreferrer">CAIDA AS Relationships</a>,{" "}
+              <a href="https://www.caida.org/catalog/datasets/as-organizations/" target="_blank" rel="noreferrer">AS Organizations</a> and{" "}
+              <a href="https://www.caida.org/catalog/datasets/routeviews-prefix2as/" target="_blank" rel="noreferrer">RouteViews prefix2as</a>;{" "}
+              <a href="https://ipinfo.io/lite" target="_blank" rel="noreferrer">IP address data powered by IPinfo</a> (CC BY-SA 4.0);{" "}
+              <a href="https://www.peeringdb.com/" target="_blank" rel="noreferrer">PeeringDB</a>;{" "}
+              <a href="https://asdb.stanford.edu/" target="_blank" rel="noreferrer">Stanford ASdb</a>;{" "}
+              <a href="https://stats.labs.apnic.net/aspop/" target="_blank" rel="noreferrer">APNIC user estimates</a>;{" "}
+              <a href="https://github.com/estcarisimo/state-owned-ases" target="_blank" rel="noreferrer">state-owned ASes (Carisimo et al., IMC 2021)</a>.
+              Updated weekly.
+            </p>
           </>
         )}
 

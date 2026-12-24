@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use Internet Headwaters, please cite it as below, and cite the datasets you rely on (see docs/DATASETS.md)."
+type: software
+title: "Internet Headwaters: a country level explorer of AS hierarchy, types, ownership and dependence"
+abstract: >-
+  An open source tool that shows, for every country, how its autonomous systems are arranged:
+  foreign upstreams, gateways, backbone layers and edge networks, with multi source AS types,
+  user estimates, state ownership and a model of dependence on exit networks and foreign carriers.
+  Built from CAIDA, RouteViews, IPinfo Lite, PeeringDB, Stanford ASdb, APNIC and the state owned
+  ASes dataset, refreshed weekly.
+authors:
+  - family-names: Ahmad
+    given-names: Sumeer
+    affiliation: "University of British Columbia"
+repository-code: "https://github.com/sumeer2602/internet-headwaters"
+url: "https://internet-headwaters.sumeer.net"
+license: MIT
+version: "0.2.0"
+date-released: "2026-12-24"
+keywords:
+  - internet measurement
+  - autonomous systems
+  - AS relationships
+  - internet topology
+  - censorship
+  - visualization

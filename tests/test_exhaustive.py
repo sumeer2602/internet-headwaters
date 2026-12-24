@@ -5,13 +5,12 @@ up on real data: odd countries, cycles, ASes with no data, huge countries.
 Skipped when no snapshot is built.
 """
 import json
-import math
 import random
-from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
+from headwaters.checks import check_view as _check, validate
 from headwaters.country import Snapshot, available_snapshots
 
 pytestmark = pytest.mark.skipif(not available_snapshots(), reason="no snapshot built")
@@ -23,52 +22,8 @@ def snap():
 
 
 def check_view(v: dict) -> None:
-    ids = [n["id"] for n in v["nodes"]]
-    assert len(ids) == len(set(ids)), "duplicate node ids"
-    idset = set(ids)
-    for e in v["edges"]:
-        assert e["source"] in idset and e["target"] in idset
-        assert e["source"] != e["target"]
-        assert e["w"] >= 1 and e["rel"] in ("p2c", "p2p")
-    keys = [l["key"] for l in v["layers"]]
-    assert len(keys) == len(set(keys))
-    ys = [l["y"] for l in v["layers"]]
-    assert ys == sorted(ys)
-    for n in v["nodes"]:
-        assert n["layer"] in keys
-        for k in ("x", "y", "size", "share"):
-            assert math.isfinite(n[k]), (n["id"], k)
-        assert n["size"] > 0
-        assert n["users"] >= 0 and n["v4"] >= 0
-    # A bundled stub never also appears as its own node.
-    bundled = {m for n in v["nodes"] if n["kind"] == "bundle" for m in n["members"]}
-    assert not bundled & {n["asn"] for n in v["nodes"] if n["kind"] == "as"}
-    assert v["stats"]["n_nodes"] == len(v["nodes"])
-    assert v["stats"]["n_edges"] == len(v["edges"])
-    # Flow: weight is conserved column to column and through every middle node.
-    f = v["flow"]
-    if f["links"]:
-        col = {n["id"]: n["col"] for n in f["nodes"]}
-        out_col = defaultdict(float)
-        inflow, outflow = defaultdict(float), defaultdict(float)
-        for link in f["links"]:
-            assert link["value"] > 0
-            assert link["source"] in col and link["target"] in col
-            assert col[link["target"]] == col[link["source"]] + 1
-            out_col[col[link["source"]]] += link["value"]
-            outflow[link["source"]] += link["value"]
-            inflow[link["target"]] += link["value"]
-        for c, total in out_col.items():
-            assert total == pytest.approx(f["total"], rel=1e-6)
-        for n in f["nodes"]:
-            if n["col"] in (1, 2):
-                assert inflow[n["id"]] == pytest.approx(outflow[n["id"]], rel=1e-6)
-        b = v["brief"]
-        assert 0 <= b["top3_share"] <= 1 + 1e-9
-        assert sum(e["share"] for e in b["exits"]) <= 1 + 1e-9
-        assert 0 <= b["no_foreign_share"] <= 1 + 1e-9
-    # Strict JSON: no NaN or Infinity anywhere.
-    json.dumps(v, allow_nan=False)
+    problems = _check(v)
+    assert not problems, problems[:5]
 
 
 @pytest.mark.parametrize("mode", ["geo", "reg"])
@@ -152,7 +107,7 @@ def client():
 
 @pytest.mark.parametrize("path,code", [
     ("/api/country/pk", 200), ("/api/country/PK?mode=reg&stubs=none&p2p=false&size_by=v4", 200),
-    ("/api/country/P%20K", 400), ("/api/country/%F0%9F%87%B5", 400), ("/api/country/", 200), ("/api/country/%C3%A9%C3%A9", 400),
+    ("/api/country/P%20K", 400), ("/api/country/%F0%9F%87%B5", 400), ("/api/country/", 404), ("/api/country/%C3%A9%C3%A9", 400),
     ("/api/country/PK?size_by=xyz", 422), ("/api/country/PK?p2p=maybe", 422),
     ("/api/country/PK?snapshot=19990101", 404), ("/api/meta?snapshot=nope", 404),
     ("/api/as/-5", 422), ("/api/as/abc", 422), ("/api/as/99999999999999999999", 422), ("/api/as/4294967296", 422),
@@ -184,3 +139,20 @@ def test_parallel_requests(client):
     with ThreadPoolExecutor(8) as ex:
         codes = list(ex.map(lambda p: client.get(p).status_code, paths))
     assert set(codes) == {200}
+
+
+def test_live_snapshot_passes_the_refresh_gate(snap):
+    problems, summary = validate(snap, previous=snap)
+    assert problems == []
+    assert summary["link_change"] == 0 and summary["countries"] > 200
+
+
+def test_gate_rejects_a_broken_snapshot(snap):
+    import copy
+    broken = copy.copy(snap)
+    broken.info = dict(list(snap.info.items())[:1000])
+    broken.customers = {a: v[:1] for a, v in list(snap.customers.items())[:500]}
+    broken.peers = {}
+    problems, _ = validate(broken, previous=snap)
+    text = " ".join(problems)
+    assert "ASes (floor" in text and "links (floor" in text and "links changed" in text

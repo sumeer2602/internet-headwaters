@@ -1,0 +1,41 @@
+name: Data problem
+description: A network has the wrong type, country, owner, users or links
+labels: [data]
+body:
+  - type: input
+    id: asn
+    attributes:
+      label: AS number(s)
+      placeholder: AS17557
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: URL where you saw it
+  - type: dropdown
+    id: field
+    attributes:
+      label: What is wrong?
+      options:
+        - Type (access, transit, hosting, ...)
+        - Country (geolocated or registered)
+        - State ownership
+        - Users or addresses
+        - A missing or wrong link (provider, customer, peer)
+        - Layer (gateway, backbone, edge)
+        - Name or organisation
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What should it be, and how do you know?
+      description: A link to a public source helps. The AS card shows each source's vote, so say which one looks wrong.
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |
+        Many fixes belong upstream: PeeringDB records are edited by operators, IPinfo takes corrections at https://ipinfo.io/corrections, and ASdb accepts corrections through an account on https://asdb.stanford.edu. We still want to hear about it, especially when our mapping or method is at fault (see docs/METHODOLOGY.md).

@@ -1,0 +1,26 @@
+name: Feature or idea
+description: A new view, data source or improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: What question do you want to answer?
+      description: Describe the research or practical question first, then the feature you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+  - type: textarea
+    id: data
+    attributes:
+      label: Data it needs
+      description: If it needs a new dataset, link it and its licence or terms.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Contributing
+      options:
+        - label: I would like to work on this

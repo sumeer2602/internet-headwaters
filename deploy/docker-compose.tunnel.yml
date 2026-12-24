@@ -1,0 +1,21 @@
+# Optional public entry through a Cloudflare Tunnel: one cloudflared container, nothing else.
+# Cloudflare edge (HTTPS) --tunnel, outbound only--> cloudflared (this) --> the app (systemd unit)
+# No port is opened on the host. Host networking lets the container reach an app that listens on
+# 127.0.0.1 or a VPN address. See docs/SELF_HOSTING.md for creating the tunnel and its config.yml.
+#   TUNNEL_DIR=~/sites/internet-headwaters/cloudflared docker compose -f deploy/docker-compose.tunnel.yml up -d
+#   docker compose -f deploy/docker-compose.tunnel.yml ps | logs | restart | down
+name: internet-headwaters
+
+services:
+  tunnel:
+    image: cloudflare/cloudflared@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4 # 2026.12.2
+    restart: unless-stopped
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    network_mode: host
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    volumes:
+      # config.yml and the tunnel credentials JSON. Secret: keep them outside the repo.
+      - ${TUNNEL_DIR:-${HOME}/sites/internet-headwaters/cloudflared}:/etc/cloudflared:ro

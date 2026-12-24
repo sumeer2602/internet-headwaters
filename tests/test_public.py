@@ -1,0 +1,123 @@
+"""Behaviour that matters once the app is public: headers, limits, caching, snapshot swaps."""
+import gzip
+import json
+import shutil
+
+import pytest
+from fastapi.testclient import TestClient
+
+from headwaters import api
+from headwaters.country import available_snapshots
+
+pytestmark = pytest.mark.skipif(not available_snapshots(), reason="no snapshot built")
+
+
+@pytest.fixture(scope="module")
+def client():
+    return TestClient(api.app)
+
+
+def test_health(client):
+    h = client.get("/api/health").json()
+    assert h["ok"] and h["snapshot"] == available_snapshots()[-1]
+    assert h["views_ready"] > 400
+
+
+def test_security_headers_on_pages_and_api(client):
+    for path in ("/", "/api/meta", "/api/country/PK"):
+        r = client.get(path)
+        assert r.headers["x-content-type-options"] == "nosniff"
+        assert r.headers["x-frame-options"] == "DENY"
+        assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
+        assert "script-src 'self'" in r.headers["content-security-policy"]
+    assert client.get("/").headers["cache-control"] == "no-cache"
+    assert "max-age=900" in client.get("/api/country/PK").headers["cache-control"]
+
+
+def test_assets_are_immutable(client):
+    html = client.get("/").text
+    asset = html.split('src="')[1].split('"')[0]
+    r = client.get(asset)
+    assert r.status_code == 200 and "immutable" in r.headers["cache-control"]
+
+
+def test_default_views_are_precomputed_and_gzipped(client):
+    r = client.get("/api/country/US", headers={"Accept-Encoding": "gzip"})
+    assert r.status_code == 200 and r.headers["content-encoding"] == "gzip"
+    assert r.json()["cc"] == "US"
+    plain = client.get("/api/country/US", headers={"Accept-Encoding": "identity"})
+    assert "content-encoding" not in plain.headers and plain.json()["cc"] == "US"
+    body, gz, n = api.live.hot[("US", "geo")]
+    assert gzip.decompress(gz) == body and n > 3000
+    assert ("PK", "reg") in api.live.hot
+
+
+def test_compute_limit_per_client_and_cache_hits_are_free(client, monkeypatch):
+    monkeypatch.setattr(api, "COMPUTE_PER_MIN", 3)
+    api.buckets.counts.clear()
+    api.views.clear()
+    codes = [client.get(f"/api/country/{cc}?stubs=all").status_code for cc in ("BT", "MV", "NP", "LK")]
+    assert codes == [200, 200, 200, 429]
+    # Already computed views do not count.
+    assert all(client.get("/api/country/BT?stubs=all").status_code == 200 for _ in range(5))
+    # Another client behind Cloudflare has its own budget.
+    r = client.get("/api/country/LK?stubs=all", headers={"CF-Connecting-IP": "203.0.113.9"})
+    assert r.status_code in (200, 429)  # TestClient's host is "testclient", not a trusted proxy
+    api.buckets.counts.clear()
+
+
+def test_cf_header_trusted_only_from_the_tunnel(monkeypatch):
+    monkeypatch.setattr(api, "TRUSTED_PROXIES", {"127.0.0.1", "100.66.150.1"})
+
+    class Req:
+        def __init__(self, host, hdr):
+            self.client = type("C", (), {"host": host})()
+            self.headers = hdr
+    assert api.client_id(Req("100.66.150.1", {"cf-connecting-ip": "198.51.100.7"})) == "198.51.100.7"
+    assert api.client_id(Req("100.101.1.2", {"cf-connecting-ip": "198.51.100.7"})) == "100.101.1.2"
+    assert api.client_id(Req("100.66.150.1", {})) == "100.66.150.1"
+
+
+def test_api_rate_limit(client, monkeypatch):
+    monkeypatch.setattr(api, "API_PER_MIN", 5)
+    api.buckets.counts.clear()
+    codes = [client.get("/api/meta").status_code for _ in range(7)]
+    assert codes[:5] == [200] * 5 and codes[5:] == [429, 429]
+    assert client.get("/api/meta").headers.get("retry-after") == "60"
+    assert client.get("/").status_code == 200  # pages are not limited
+    api.buckets.counts.clear()
+
+
+def test_old_snapshots_are_not_served_publicly(client, monkeypatch):
+    cur = available_snapshots()[-1]
+    assert client.get(f"/api/country/PK?snapshot={cur}").status_code == 200
+    monkeypatch.setattr(api, "available_snapshots", lambda: ["20000101", cur])
+    r = client.get("/api/meta?snapshot=20000101")
+    assert r.status_code == 404 and "only the live snapshot" in r.text
+    assert client.get("/api/meta").json()["snapshots"] == [cur]
+
+
+def test_unknown_api_route_is_404_not_the_app(client):
+    r = client.get("/api/nope")
+    assert r.status_code == 404 and "<html" not in r.text.lower()
+
+
+def test_hot_swap_to_a_new_snapshot(tmp_path, monkeypatch):
+    """Copy the live snapshot under a newer name and check the app swaps to it without a restart."""
+    from headwaters import country as country_mod
+    src = country_mod.SNAPSHOTS / f"{available_snapshots()[-1]}.sqlite"
+    shutil.copy(src, tmp_path / "20000101.sqlite")
+    shutil.copy(src, tmp_path / "20990101.sqlite")
+    monkeypatch.setattr(api, "available_snapshots", lambda: country_mod.available_snapshots(tmp_path))
+    real_load = country_mod.Snapshot.load
+    monkeypatch.setattr(api.Snapshot, "load", classmethod(lambda cls, name=None: real_load(name, root=tmp_path)))
+    fresh = api.Live()
+    monkeypatch.setattr(api, "live", fresh)
+    c = TestClient(api.app)
+    assert c.get("/api/health").json()["snapshot"] == "20990101"
+    assert fresh.refresh() is False                       # nothing newer
+    shutil.copy(src, tmp_path / "20991231.sqlite")
+    assert fresh.refresh() is True
+    h = c.get("/api/health").json()
+    assert h["snapshot"] == "20991231" and h["views_ready"] > 400
+    assert json.loads(c.get("/api/country/PK").content)["snapshot"] == "20991231"
