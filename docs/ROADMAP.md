@@ -16,10 +16,12 @@ starting anything large so we can agree on the approach.
 - Rank based node sizes, labels without overlap, short operator names.
 - Plain language Brief and the Flow (Sankey) view with SVG export.
 - Edge bundling.
+- Layer bands with rulers that zoom with the graph, larger layer titles, Helvetica font stack.
+- Open on the visitor's country (from Cloudflare's country header) when the URL names none.
 
 **Public release (December 2026)**
 - Hardened API for anonymous traffic, data attribution, weekly validated refresh with hot swap.
-- 98 backend tests, 49 frontend unit tests, 18 browser tests.
+- 99 backend tests, 53 frontend unit tests, 21 browser tests.
 
 ## Next: chokepoints and coverage
 

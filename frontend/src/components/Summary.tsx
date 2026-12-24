@@ -64,7 +64,7 @@ export default function Summary({ view, sizeBy, highlightType, setHighlightType,
     .filter((l: LayerT) => l.key !== "foreign")
     .map((l) => ({
       key: l.key,
-      label: l.key === "gateway" ? "Gateways" : l.key === "edge" ? "Edge" : `Depth ${l.key.replace("backbone", "")}`,
+      label: l.key === "gateway" ? "Gateways" : l.key === "edge" ? "Edge" : `Backbone ${l.key.replace("backbone", "")}`,
       value: dom.filter((n) => n.layer === l.key).reduce((s, n) => s + metric(n), 0),
       color: layerColor(l.key),
     }));

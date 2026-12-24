@@ -1,4 +1,5 @@
 import type Sigma from "sigma";
+import { FONT } from "./font";
 import type { CountryView } from "./types";
 
 function save(name: string, data: string, mime: string) {
@@ -103,7 +104,7 @@ export function flowSVGString(svg: SVGSVGElement | Element | null): string | nul
     }
   });
   clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-  clone.setAttribute("style", "background:#0b1220;font-family:Inter,system-ui,sans-serif");
+  clone.setAttribute("style", `background:#0b1220;font-family:${FONT.replace(/"/g, "'")}`);
   return `<?xml version="1.0" encoding="UTF-8"?>\n${clone.outerHTML}`;
 }
 

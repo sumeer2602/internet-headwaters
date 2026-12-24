@@ -78,6 +78,22 @@ def test_cf_header_trusted_only_from_the_tunnel(monkeypatch):
     assert api.client_id(Req("100.66.150.1", {})) == "100.66.150.1"
 
 
+def test_whereami_uses_the_cloudflare_country_only_from_a_trusted_proxy(client, monkeypatch):
+    # TestClient connects as host "testclient": untrusted by default, so the header is ignored.
+    r = client.get("/api/whereami", headers={"CF-IPCountry": "IR"})
+    assert r.json() == {"cc": None}
+    assert "no-store" in r.headers["cache-control"]
+    monkeypatch.setattr(api, "TRUSTED_PROXIES", {"testclient"})
+    ask = lambda h: client.get("/api/whereami", headers=h).json()["cc"]
+    assert ask({"CF-IPCountry": "IR"}) == "IR"
+    assert ask({"CF-IPCountry": "pk"}) == "PK"           # case does not matter
+    assert ask({}) is None                                # no header (tailnet, local)
+    for bad in ("XX", "T1", "ZZ", "USA", "1A", "", "../", "<s>"):
+        assert ask({"CF-IPCountry": bad}) is None, bad   # unknown, Tor, not in the snapshot, junk
+    r = client.get("/api/whereami", headers={"CF-IPCountry": "IR"})
+    assert "no-store" in r.headers["cache-control"] and "public" not in r.headers["cache-control"]
+
+
 def test_api_rate_limit(client, monkeypatch):
     monkeypatch.setattr(api, "API_PER_MIN", 5)
     api.buckets.counts.clear()

@@ -6,6 +6,8 @@ import type { CountryView, NodeT, Settings } from "../types";
 import { DIM, EDGE_P2P, STATE_OWNED, TYPE_COLORS, layerColor } from "../colors";
 import { shortName } from "../names";
 import { bundleAlpha, bundleCurves } from "../bundling";
+import { FONT } from "../font";
+import { layerBands, tint } from "../rulers";
 
 const NodeBorderProgram = createNodeBorderProgram({
   borders: [
@@ -26,7 +28,7 @@ type Props = {
 };
 
 const LABELS_PER_LAYER: Record<string, number> = { foreign: 5, gateway: 6, edge: 4 };
-const GUTTER = 104;
+export const GUTTER = 124;
 
 type Disp = { x: number; y: number; size: number; label?: string | null; labelPos?: string; forceLabel?: boolean; hoverLabel?: string };
 type Box = [number, number, number, number];
@@ -38,7 +40,7 @@ const overlaps = (b: Box) => drawn.some((o) => b[0] < o[2] && b[2] > o[0] && b[1
 function drawLabel(ctx: CanvasRenderingContext2D, d: Disp) {
   if (!d.label) return;
   const fs = d.forceLabel ? 12 : 11;
-  ctx.font = `${d.forceLabel ? 600 : 500} ${fs}px Inter, system-ui, sans-serif`;
+  ctx.font = `${d.forceLabel ? 600 : 500} ${fs}px ${FONT}`;
   const w = ctx.measureText(d.label).width;
   const spots: Record<string, [number, number]> = {
     above: [d.x - w / 2, d.y - d.size - 6],
@@ -68,7 +70,7 @@ function drawLabel(ctx: CanvasRenderingContext2D, d: Disp) {
 
 function drawHover(ctx: CanvasRenderingContext2D, d: Disp) {
   const label = d.hoverLabel ?? d.label ?? "";
-  ctx.font = "600 12px Inter, system-ui, sans-serif";
+  ctx.font = `600 12px ${FONT}`;
   const w = ctx.measureText(label).width;
   const h = 24;
   const x = d.x + d.size + 8;
@@ -183,7 +185,7 @@ export default function GraphView({ view, colorBy, bundle, selected, highlightTy
       defaultNodeType: "border",
       nodeProgramClasses: { border: NodeBorderProgram },
       labelColor: { color: "#e2e8f0" },
-      labelFont: "Inter, system-ui, sans-serif",
+      labelFont: FONT,
       labelSize: 11,
       labelRenderedSizeThreshold: 14,
       labelDensity: 0.35,
@@ -236,9 +238,50 @@ export default function GraphView({ view, colorBy, bundle, selected, highlightTy
 
     // Bundled curves live on a canvas layer between the edges and the nodes.
     // Typed as style-only, but the runtime passes options through to createCanvas, which supports beforeLayer.
-    (r as unknown as { createCanvasContext: (id: string, o: object) => void }).createCanvasContext("bundles", { beforeLayer: "nodes" });
+    const mk = (r as unknown as { createCanvasContext: (id: string, o: object) => void }).createCanvasContext.bind(r);
+    mk("bundles", { beforeLayer: "nodes" });
+    // Layer rulers sit under everything, so links and nodes draw on top of them.
+    mk("rulers", { beforeLayer: "edges" });
     r.resize(true);
-    const bctx = (r.getCanvases() as Record<string, HTMLCanvasElement>).bundles.getContext("2d")!;
+    const canvases = r.getCanvases() as Record<string, HTMLCanvasElement>;
+    const bctx = canvases.bundles.getContext("2d")!;
+    const rctx = canvases.rulers.getContext("2d")!;
+    const bands = layerBands(view);
+    const midX = view.nodes.length ? view.nodes[0].x : 0;
+    const bandPx = () => bands.map((b) => [r.graphToViewport({ x: midX, y: -b.top }).y, r.graphToViewport({ x: midX, y: -b.bottom }).y]);
+    // Bands alternate a faint tint of the layer colour; dashed rulers mark where one layer ends and the next begins.
+    const drawRulers = () => {
+      const { width, height } = r.getDimensions();
+      rctx.clearRect(0, 0, width, height);
+      const px = bandPx();
+      bands.forEach((b, i) => {
+        const [t, btm] = px[i];
+        if (btm < 0 || t > height) return;
+        rctx.fillStyle = tint(layerColor(b.key), i % 2 === 0 ? 0.055 : 0.03);
+        rctx.fillRect(0, t, width, btm - t);
+      });
+      rctx.lineWidth = 1;
+      rctx.setLineDash([6, 5]);
+      rctx.strokeStyle = "rgba(148,163,184,0.32)";
+      rctx.beginPath();
+      px.forEach(([t], i) => {
+        if (i === 0) return;
+        const y = Math.round(t) + 0.5;
+        rctx.moveTo(0, y);
+        rctx.lineTo(width, y);
+      });
+      rctx.stroke();
+      rctx.setLineDash([]);
+      rctx.strokeStyle = "rgba(148,163,184,0.18)";
+      rctx.beginPath();
+      if (px.length) {
+        for (const y of [px[0][0], px[px.length - 1][1]]) {
+          rctx.moveTo(0, Math.round(y) + 0.5);
+          rctx.lineTo(width, Math.round(y) + 0.5);
+        }
+      }
+      rctx.stroke();
+    };
     const curves = bundleCurves(view);
     const groups = new Map<string, typeof curves>();
     for (const c of curves) {
@@ -287,31 +330,38 @@ export default function GraphView({ view, colorBy, bundle, selected, highlightTy
     r.on("clickNode", ({ node }) => onSelect(g.getNodeAttribute(node, "raw") as NodeT));
     r.on("clickStage", () => onSelect(null));
 
-    // Layer names live in a fixed gutter on the left and follow the camera vertically.
+    // Layer names live in a fixed gutter on the left. Each one spans its band and follows the camera.
     const placeLabels = () => {
       if (!labels.current) return;
       const kids = labels.current.children;
-      const midX = view.nodes.length ? view.nodes[0].x : 0;
-      const h = container.current?.clientHeight ?? 0;
-      let lastShown = -1e9;
-      view.layers.forEach((l, i) => {
+      const px = bandPx();
+      const H = container.current?.clientHeight ?? 0;
+      bands.forEach((_, i) => {
         const el = kids[i] as HTMLElement | undefined;
         if (!el) return;
-        const p = r.graphToViewport({ x: midX, y: -l.y });
-        el.style.transform = `translateY(${p.y - 14}px)`;
-        // Hide a layer name if it would sit on top of the previous one (zoomed out on deep countries).
-        const visible = p.y > -20 && p.y < h + 20 && p.y - lastShown >= 30;
-        el.style.opacity = visible ? "1" : "0";
-        if (visible) lastShown = p.y;
+        const [t, btm] = px[i];
+        // Only the visible part of the band is drawn, so the title stays on screen while any of the band is.
+        const vt = Math.max(t, 0);
+        const vb = Math.min(btm, H);
+        const h = Math.max(vb - vt, 0);
+        el.style.transform = `translateY(${vt}px)`;
+        el.style.height = `${h}px`;
+        el.style.borderBottomColor = btm > H + 1 ? "transparent" : "";
+        el.dataset.top = String(t);
+        el.dataset.bottom = String(btm);
+        // Thin bands (zoomed far out on deep countries) drop the count, then the title.
+        el.dataset.fit = h >= 40 ? "full" : h >= 18 ? "title" : "none";
       });
     };
     r.on("beforeRender", () => {
       drawn = [];
     });
     r.on("afterRender", () => {
+      drawRulers();
       placeLabels();
       drawBundles();
     });
+    drawRulers();
     placeLabels();
     drawBundles();
 
@@ -343,10 +393,17 @@ export default function GraphView({ view, colorBy, bundle, selected, highlightTy
   return (
     <div className="graph-wrap">
       <div ref={labels} className="layer-gutter" style={{ width: GUTTER }}>
-        {view.layers.map((l) => (
-          <div key={l.key} className="layer-label" style={{ borderColor: layerColor(l.key) }}>
-            <b>{l.key === "foreign" ? "Foreign" : l.key === "gateway" ? "Gateways" : l.key === "edge" ? "Edge" : `Depth ${l.key.replace("backbone", "")}`}</b>
-            <span>{l.count} {l.key === "edge" ? "nodes" : "ASes"}</span>
+        {layerBands(view).map((b, i) => (
+          <div
+            key={b.key}
+            className="layer-label"
+            data-layer={b.key}
+            style={{ borderColor: layerColor(b.key), background: `linear-gradient(90deg, ${tint(layerColor(b.key), i % 2 === 0 ? 0.2 : 0.13)}, ${tint(layerColor(b.key), 0.04)})` }}
+          >
+            <b>{b.title}</b>
+            <span>
+              {b.count.toLocaleString()} {b.key === "edge" ? "nodes" : b.count === 1 ? "AS" : "ASes"}
+            </span>
           </div>
         ))}
       </div>

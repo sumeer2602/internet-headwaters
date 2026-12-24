@@ -137,6 +137,9 @@ nothing is published on the host. Add the tunnel's source address to `HEADWATERS
 in `.env` (it is `127.0.0.1` when the app listens there), so rate limits apply per visitor through
 `CF-Connecting-IP`. Take the site offline with `docker compose -f deploy/docker-compose.tunnel.yml down`.
 
+Behind Cloudflare the app also opens on each visitor's country, using the `CF-IPCountry` header
+(on by default for proxied hostnames). This needs the tunnel's address in `HEADWATERS_TRUSTED_PROXIES`.
+
 New DNS names can take up to 30 minutes to resolve on resolvers that cached a "not found" earlier.
 
 ### Option B: your own reverse proxy

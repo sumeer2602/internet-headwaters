@@ -36,6 +36,17 @@ export default function App() {
   const [dragging, setDragging] = useState(false);
   const renderer = useRef<Sigma | null>(null);
   const pendingAs = useRef<number | null>(init.current.as);
+  // With no country in the URL, open on the visitor's country (falls back to the default if unknown).
+  const [ready, setReady] = useState(init.current.ccGiven);
+
+  useEffect(() => {
+    if (ready) return;
+    api.whereami().then((cc) => {
+      if (cc) setSettings((s) => ({ ...s, cc }));
+      setReady(true);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     api.meta().then((m) => setSources(m.sources)).catch(() => undefined);
@@ -46,6 +57,7 @@ export default function App() {
 
   const { cc, mode, stubs, p2p, sizeBy } = settings;
   useEffect(() => {
+    if (!ready) return;
     let live = true;
     setLoading(true);
     setError(null);
@@ -68,9 +80,11 @@ export default function App() {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cc, mode, stubs, p2p, sizeBy]);
+  }, [ready, cc, mode, stubs, p2p, sizeBy]);
 
-  useEffect(() => history.replaceState(null, "", urlFor(settings, selected?.asn ?? null)), [settings, selected]);
+  useEffect(() => {
+    if (ready) history.replaceState(null, "", urlFor(settings, selected?.asn ?? null));
+  }, [ready, settings, selected]);
 
   const filters = useMemo(() => listFilters(settings, highlightType, !!selected), [settings, highlightType, selected]);
 

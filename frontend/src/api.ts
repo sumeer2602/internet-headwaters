@@ -30,7 +30,24 @@ async function get<T>(path: string, retries = 2): Promise<T> {
   return r.json();
 }
 
+/** The visitor's country from the server (Cloudflare's geolocation), or null. Never waits more than `ms`. */
+async function whereami(ms = 1500): Promise<string | null> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const r = await fetch("/api/whereami", { signal: ctrl.signal, cache: "no-store" });
+    if (!r.ok) return null;
+    const cc = (await r.json())?.cc;
+    return typeof cc === "string" && /^[A-Z]{2}$/.test(cc) ? cc : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export const api = {
+  whereami,
   meta: () => get<{ snapshot: string; snapshots: string[]; built_at: string; sources: Record<string, string | null> }>("/api/meta"),
   countries: (mode: string) => get<Country[]>(`/api/countries?mode=${mode}`),
   country: (s: Settings) =>

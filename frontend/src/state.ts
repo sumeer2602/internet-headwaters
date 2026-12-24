@@ -12,11 +12,13 @@ export const DEFAULTS: Settings = {
   bundle: false,
 };
 
-export function readUrl(search: string): { settings: Settings; as: number | null } {
+/** `ccGiven` is false when the URL names no valid country, so the app may open on the visitor's own. */
+export function readUrl(search: string): { settings: Settings; as: number | null; ccGiven: boolean } {
   const p = new URLSearchParams(search);
   const s: Settings = { ...DEFAULTS };
   const cc = (p.get("cc") ?? "").trim().toUpperCase();
-  if (/^[A-Z]{2}$/.test(cc)) s.cc = cc;
+  const ccGiven = /^[A-Z]{2}$/.test(cc);
+  if (ccGiven) s.cc = cc;
   if (p.get("mode") === "reg") s.mode = "reg";
   const stubs = p.get("stubs");
   if (stubs === "all" || stubs === "none") s.stubs = stubs;
@@ -27,7 +29,7 @@ export function readUrl(search: string): { settings: Settings; as: number | null
   if (p.get("bundle") === "1") s.bundle = true;
   const raw = p.get("as");
   const as = raw && /^\d{1,10}$/.test(raw) ? Number(raw) : NaN;
-  return { settings: s, as: Number.isFinite(as) && as > 0 && as < 2 ** 32 ? as : null };
+  return { settings: s, as: Number.isFinite(as) && as > 0 && as < 2 ** 32 ? as : null, ccGiven };
 }
 
 export function urlFor(s: Settings, as: number | null): string {

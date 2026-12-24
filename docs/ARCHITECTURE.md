@@ -66,6 +66,8 @@ There is no database server, no queue and no build step on the server besides `n
 | `components/Flow.tsx` | The Sankey flow view |
 | `components/AsCard.tsx` | The AS card drawer |
 | `bundling.ts` | Edge bundling geometry |
+| `rulers.ts` | Layer bands and their rulers (one band per layer, tiling the drawing) |
+| `font.ts` | The font stack shared by the page, canvas labels and SVG export |
 | `colors.ts`, `names.ts` | Colour schemes, number formats, short operator names |
 | `export.ts` | PNG, SVG, CSV, GraphML and JSON exports |
 
@@ -96,6 +98,7 @@ All endpoints are `GET`, return JSON and are documented live at `/api/docs`.
 | Endpoint | Parameters | Returns |
 |---|---|---|
 | `/api/health` | | `ok`, live `snapshot`, `built_at`, `age_days`, `caida_date`, `views_ready` |
+| `/api/whereami` | | `cc`: the visitor's country, or `null` (see [visitor country](#visitor-country)) |
 | `/api/meta` | | Snapshot name, the raw file per source |
 | `/api/countries` | `mode=geo\|reg` | Countries with their number of ASes |
 | `/api/country/{CC}` | `mode=geo\|reg`, `stubs=bundle\|all\|none`, `p2p=true\|false`, `size_by=users\|v4` | The country view (below) |
@@ -146,7 +149,7 @@ Everything that defines a view lives in the URL, so links can be shared and the 
 
 | Parameter | Values | Default |
 |---|---|---|
-| `cc` | two letter country code | `PK` |
+| `cc` | two letter country code | the visitor's country, else `PK` |
 | `mode` | `reg` (registered country) | geolocated |
 | `stubs` | `all`, `none` | bundled |
 | `p2p` | `0` hides domestic peering | shown |
@@ -157,6 +160,17 @@ Everything that defines a view lives in the URL, so links can be shared and the 
 | `as` | an AS number: opens its card | none |
 
 The side panel width is stored per browser in `localStorage`.
+
+### Visitor country
+
+When the URL names no country, the app asks `/api/whereami` and opens on the answer. On a site behind
+Cloudflare, every request carries a `CF-IPCountry` header with Cloudflare's guess of the visitor's
+country. The API reads it only when the request comes from a trusted proxy
+(`HEADWATERS_TRUSTED_PROXIES`), ignores unknown (`XX`) and Tor (`T1`) values, and answers `null` for
+countries without networks in the snapshot. The answer is marked `no-store` and nothing is logged or
+kept. The app waits at most 1.5 s for it and falls back to Pakistan. Without Cloudflare (local runs,
+a private network) the header is absent, so the fallback applies. Once the app has chosen, the
+country goes into the URL, so a shared link shows everyone the same view.
 
 ## Performance (December 2026 snapshot, one 8 core server)
 

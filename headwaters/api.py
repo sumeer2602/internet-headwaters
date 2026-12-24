@@ -241,6 +241,26 @@ def health():
             "caida_date": s.meta.get("caida_date"), "views_ready": len(live.hot)}
 
 
+@app.get("/api/whereami")
+def whereami(request: Request):
+    """The visitor's country, so the app can open on it. Cloudflare sets CF-IPCountry on every proxied
+    request; it is trusted only from a configured proxy, and nothing about the visitor is stored."""
+    cc = None
+    host = request.client.host if request.client else "?"
+    if host in TRUSTED_PROXIES:
+        raw = (request.headers.get("cf-ipcountry") or "").strip().upper()
+        # XX: unknown, T1: Tor. Only offer countries that have networks in the live snapshot.
+        if len(raw) == 2 and raw.isalpha() and raw not in ("XX", "T1"):
+            s = live.current()
+            if _known_cc.get("name") != s.name:
+                _known_cc.update(name=s.name, ccs={c["cc"] for c in s.country_list("geo")})
+            cc = raw if raw in _known_cc["ccs"] else None
+    return JSONResponse({"cc": cc}, headers={"Cache-Control": "private, no-store", "Vary": "CF-IPCountry"})
+
+
+_known_cc: dict = {}
+
+
 @app.get("/api/meta")
 def meta(snapshot: str | None = None):
     s = snap(snapshot)

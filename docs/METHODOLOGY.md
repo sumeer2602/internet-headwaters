@@ -234,12 +234,16 @@ The hierarchy is laid out on the server, so the browser only draws.
   The gateway layer is then refined once using both neighbours.
 - Within a row, bigger networks get more horizontal room.
 - The drawing is stretched vertically to roughly 3:2.
+- Each layer gets a band that runs from halfway to the layer above to halfway to the layer below,
+  so bands tile the drawing and every node sits inside its own. Dashed rulers mark the borders. The
+  bands are in graph coordinates, so they zoom and pan with the nodes; the layer names in the left
+  gutter span the same bands.
 - Node size grows with the square root of the share of users or addresses; foreign upstreams grow
   with the log of how many domestic ASes they serve. In the browser, sizes are also ranked within
   each layer and scaled down for countries with many nodes, and a few labels per layer are always
   shown, picked without overlap.
 
-Code: `Snapshot._layout`, `frontend/src/components/GraphView.tsx`.
+Code: `Snapshot._layout`, `frontend/src/rulers.ts`, `frontend/src/components/GraphView.tsx`.
 
 ## Edge bundling
 

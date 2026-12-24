@@ -67,13 +67,14 @@ More in [docs/MOTIVATION.md](docs/MOTIVATION.md), including a comparison with ex
 
 | View | Shows |
 |---|---|
-| **Hierarchy** | Layered graph: foreign upstreams, gateways, backbone by depth, edge. Colour by type or layer, size by users or addresses, optional edge bundling. |
+| **Hierarchy** | Layered graph: foreign upstreams, gateways, backbone by depth, edge. Each layer sits in its own band, marked by rulers that zoom with the graph. Colour by type or layer, size by users or addresses, optional edge bundling. |
 | **Flow** | Sankey diagram: foreign countries, foreign upstreams, exit networks, domestic networks. |
 | **Brief** | Plain language summary: exit networks and their shares, state owned share, main foreign countries. |
 | **AS card** | Click any network: type votes per source, users, addresses, cone, geolocation, providers, peers, customers, sibling ASes, state ownership with its source. |
 | **Exports** | PNG (or SVG for the flow), CSV, GraphML and JSON for every country view. |
 
 The URL holds the whole state (for example `?cc=PK&view=flow&as=17557`), so any view can be shared.
+A visit without a country in the URL opens on the visitor's own country (see [ARCHITECTURE.md](docs/ARCHITECTURE.md#visitor-country)).
 
 | Flow view | AS card |
 |---|---|
@@ -128,8 +129,8 @@ Open http://127.0.0.1:8100. For frontend work with hot reload, keep uvicorn runn
 ```bash
 .venv/bin/python -m pytest -q --ignore tests/test_exhaustive.py --ignore tests/test_refresh.py  # fast, seconds
 .venv/bin/python -m pytest -q                       # everything, about 4 minutes with a snapshot and raw data
-cd frontend && npm test                             # 49 unit and component tests
-npx playwright install chromium && npm run e2e      # 18 browser tests against a local server
+cd frontend && npm test                             # 53 unit and component tests
+npx playwright install chromium && npm run e2e      # 21 browser tests against a local server
 ```
 
 Tests that need a real snapshot or raw data skip themselves when it is missing, so a fresh clone

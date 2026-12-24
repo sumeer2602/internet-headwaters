@@ -45,10 +45,17 @@ async function openView(page: Page) {
   await expect(page.locator(".view-pop")).toBeVisible();
 }
 
+const remote = !!process.env.BASE_URL;
+
 test("loads the default country with all panels and no errors", async ({ page }) => {
+  // Locally there is no Cloudflare header, so the app falls back to Pakistan. Remotely it opens on
+  // whatever country Cloudflare places the test machine in.
+  const expected = remote ? (await (await page.request.get("/api/whereami")).json()).cc ?? "PK" : "PK";
   await page.goto("/");
   await graphReady(page);
   await expect(page).toHaveTitle("Internet Headwaters");
+  expect(page.url()).toContain(`cc=${expected}`);
+  if (remote) return;
   await expect(page.locator(".rail h1")).toHaveText("Pakistan");
   await expect(page.locator(".brief")).toContainText("exit network");
   await expect(page.locator(".layer-label")).toHaveCount(await page.locator(".layer-label").count());
@@ -396,3 +403,83 @@ for (const [name, w, h] of [["14 inch", 1512, 982], ["16 inch", 1728, 1117], ["1
     }
   });
 }
+
+test("opens on the visitor's country when the URL names none", async ({ browser }) => {
+  test.skip(remote, "Cloudflare sets the country header itself on the public site");
+  // The local server trusts 127.0.0.1 as its proxy, so a CF-IPCountry header stands in for Cloudflare.
+  const ctx = await browser.newContext({ extraHTTPHeaders: { "CF-IPCountry": "IR" } });
+  const page = await ctx.newPage();
+  await page.goto("/");
+  await graphReady(page);
+  await expect(page.locator(".rail h1")).toHaveText("Iran");
+  expect(page.url()).toContain("cc=IR");
+  // A country in the URL always wins, so shared links show the same view to everyone.
+  await page.goto("/?cc=BT");
+  await ready(page);
+  await expect(page.locator(".rail h1")).toHaveText("Bhutan");
+  // Unknown or junk countries fall back to the default.
+  await ctx.setExtraHTTPHeaders({ "CF-IPCountry": "XX" });
+  await page.goto("/");
+  await ready(page);
+  await expect(page.locator(".rail h1")).toHaveText("Pakistan");
+  await ctx.close();
+});
+
+test("layer rulers tile the graph, hold every node and scale with zoom", async ({ page }) => {
+  await page.goto("/?cc=PK");
+  await graphReady(page);
+  const measure = () =>
+    page.evaluate(() => {
+      const h = (window as unknown as { __headwaters: { renderer: any; graph: any } }).__headwaters;
+      // Full band extents in canvas pixels (the visible label is clipped to the screen).
+      const bands = [...document.querySelectorAll<HTMLElement>(".layer-label")].map((el) => ({
+        key: el.dataset.layer!,
+        top: Number(el.dataset.top),
+        bottom: Number(el.dataset.bottom),
+        visible: el.getBoundingClientRect().height,
+      }));
+      const outside: string[] = [];
+      h.graph.forEachNode((id: string, a: any) => {
+        const d = h.renderer.getNodeDisplayData(id);
+        const y = h.renderer.framedGraphToViewport({ x: d.x, y: d.y }).y;
+        const b = bands.find((x) => x.key === a.raw.layer);
+        if (!b || y < b.top - 0.5 || y > b.bottom + 0.5) outside.push(a.raw.layer + ":" + id);
+      });
+      return { bands, outside };
+    });
+  const before = await measure();
+  expect(before.bands.length).toBeGreaterThanOrEqual(3);
+  expect(before.outside).toEqual([]);
+  for (let i = 1; i < before.bands.length; i++) expect(Math.abs(before.bands[i].top - before.bands[i - 1].bottom)).toBeLessThan(1.5);
+  // Titles are readable at the default zoom.
+  const fs = await page.locator(".layer-label b").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(fs).toBeGreaterThanOrEqual(14);
+  await page.getByTitle("Zoom in").click();
+  await page.waitForTimeout(500);
+  const after = await measure();
+  expect(after.outside).toEqual([]);
+  const h0 = before.bands[1].bottom - before.bands[1].top;
+  const h1 = after.bands[1].bottom - after.bands[1].top;
+  expect(h1).toBeGreaterThan(h0 * 1.2);
+  // A visible band always shows a label that fits inside the canvas.
+  const canvasH = await page.locator(".graph").evaluate((el) => el.clientHeight);
+  for (const x of after.bands) expect(x.visible).toBeLessThanOrEqual(canvasH + 1);
+  // The ruler canvas is drawn (not blank).
+  const painted = await page.evaluate(() => {
+    const h = (window as unknown as { __headwaters: { renderer: any } }).__headwaters;
+    const c = h.renderer.getCanvases().rulers as HTMLCanvasElement;
+    const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 4 * 97) if (d[i] > 0) n++;
+    return n;
+  });
+  expect(painted).toBeGreaterThan(100);
+});
+
+test("the page uses the Helvetica stack", async ({ page }) => {
+  await page.goto("/?cc=BT");
+  await ready(page);
+  const ff = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
+  expect(ff).toContain("Helvetica Neue");
+  expect(ff).not.toContain("Inter");
+});
