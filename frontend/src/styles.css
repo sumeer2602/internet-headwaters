@@ -155,9 +155,10 @@ h3 { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: 
 .layer-label span { font-size: 11px; color: #a8b5c8; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .layer-label[data-fit="title"] span { display: none; }
 .layer-label[data-fit="none"] b, .layer-label[data-fit="none"] span { display: none; }
-.zoom { position: absolute; left: 134px; bottom: 12px; display: flex; flex-direction: column; gap: 4px; z-index: 5; }
-.zoom button { width: 30px; height: 30px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line2); color: var(--muted); font-size: 15px; }
-.zoom button:hover { color: var(--text); }
+.zoom { position: absolute; left: 134px; bottom: 12px; display: flex; flex-direction: row; gap: 0; z-index: 5; background: var(--panel); border: 1px solid var(--line2); border-radius: 9px; overflow: hidden; }
+.zoom button { width: 32px; height: 28px; background: transparent; border: 0; border-right: 1px solid var(--line2); color: var(--muted); font-size: 15px; }
+.zoom button:last-child { border-right: 0; }
+.zoom button:hover { color: var(--text); background: var(--line2); }
 .filter-chip { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 6; background: #422006; border: 1px solid #a16207; color: #fde68a; padding: 4px 6px 4px 12px; border-radius: 999px; font-size: 12px; display: flex; gap: 8px; align-items: center; }
 .filter-chip button { color: #fde68a; padding: 0 6px; }
 .empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
