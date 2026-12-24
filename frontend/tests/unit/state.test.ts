@@ -9,7 +9,8 @@ for (const mode of ["geo", "reg"] as const)
       for (const sizeBy of ["users", "v4"] as const)
         for (const colorBy of ["type", "layer"] as const)
           for (const canvas of ["hierarchy", "flow"] as const)
-            for (const bundle of [false, true]) combos.push({ cc: "IR", mode, stubs, p2p, sizeBy, colorBy, canvas, bundle });
+            for (const bundle of [false, true])
+              combos.push({ cc: "IR", mode, stubs, p2p, sizeBy, colorBy, canvas, bundle, vs: bundle ? "AF" : null });
 
 describe("URL state", () => {
   it("round trips every combination of settings and selection", () => {
@@ -21,6 +22,14 @@ describe("URL state", () => {
         expect(back.as).toBe(as);
       }
     }
+  });
+
+  it("reads the comparison country and drops it when it equals the main one or is junk", () => {
+    expect(readUrl("?cc=PK&view=flow&vs=af").settings.vs).toBe("AF");
+    expect(readUrl("?cc=PK&vs=PK").settings.vs).toBeNull();
+    for (const q of ["?vs=", "?vs=AFG", "?vs=1A", "?vs=%3Cs%3E"]) expect(readUrl(q).settings.vs).toBeNull();
+    expect(urlFor({ ...DEFAULTS, vs: "PK" }, null)).toBe("?cc=PK");
+    expect(cleared({ ...DEFAULTS, cc: "AF", vs: "PK", bundle: true }).vs).toBe("PK");
   });
 
   it("keeps default URLs short", () => {
@@ -56,9 +65,9 @@ describe("filters", () => {
     expect(activeFilters({ ...DEFAULTS, stubs: "none" }, null, false)).toEqual(["stubs hidden"]);
   });
 
-  it("clear keeps the country and canvas, resets the rest", () => {
-    const s: Settings = { cc: "IR", mode: "reg", stubs: "none", p2p: false, sizeBy: "v4", colorBy: "layer", canvas: "flow", bundle: true };
-    expect(cleared(s)).toEqual({ ...DEFAULTS, cc: "IR", canvas: "flow" });
+  it("clear keeps the countries and canvas, resets the rest", () => {
+    const s: Settings = { cc: "IR", mode: "reg", stubs: "none", p2p: false, sizeBy: "v4", colorBy: "layer", canvas: "flow", bundle: true, vs: "AF" };
+    expect(cleared(s)).toEqual({ ...DEFAULTS, cc: "IR", canvas: "flow", vs: "AF" });
     expect(activeFilters(cleared(s), null, false)).toEqual([]);
   });
 });

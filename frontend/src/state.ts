@@ -10,6 +10,7 @@ export const DEFAULTS: Settings = {
   colorBy: "type",
   canvas: "hierarchy",
   bundle: false,
+  vs: null,
 };
 
 /** `ccGiven` is false when the URL names no valid country, so the app may open on the visitor's own. */
@@ -27,6 +28,8 @@ export function readUrl(search: string): { settings: Settings; as: number | null
   if (p.get("color") === "layer") s.colorBy = "layer";
   if (p.get("view") === "flow") s.canvas = "flow";
   if (p.get("bundle") === "1") s.bundle = true;
+  const vs = (p.get("vs") ?? "").trim().toUpperCase();
+  if (/^[A-Z]{2}$/.test(vs) && vs !== s.cc) s.vs = vs;
   const raw = p.get("as");
   const as = raw && /^\d{1,10}$/.test(raw) ? Number(raw) : NaN;
   return { settings: s, as: Number.isFinite(as) && as > 0 && as < 2 ** 32 ? as : null, ccGiven };
@@ -42,11 +45,12 @@ export function urlFor(s: Settings, as: number | null): string {
   if (s.colorBy !== DEFAULTS.colorBy) p.set("color", s.colorBy);
   if (s.canvas !== DEFAULTS.canvas) p.set("view", s.canvas);
   if (s.bundle) p.set("bundle", "1");
+  if (s.vs && s.vs !== s.cc) p.set("vs", s.vs);
   if (as) p.set("as", String(as));
   return `?${p}`;
 }
 
-/** Human readable list of everything "Clear filters" would reset. The country and canvas stay. */
+/** Human readable list of everything "Clear filters" would reset. The countries and canvas stay. */
 export function activeFilters(s: Settings, highlightType: string | null, hasSelection: boolean): string[] {
   const f: string[] = [];
   if (s.mode !== DEFAULTS.mode) f.push("registered country");
@@ -61,7 +65,7 @@ export function activeFilters(s: Settings, highlightType: string | null, hasSele
 }
 
 export function cleared(s: Settings): Settings {
-  return { ...DEFAULTS, cc: s.cc, canvas: s.canvas };
+  return { ...DEFAULTS, cc: s.cc, canvas: s.canvas, vs: s.vs };
 }
 
 export const RAIL_MIN = 220;

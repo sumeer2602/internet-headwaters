@@ -1,4 +1,4 @@
-import type { AsCard, Brief, Country, CountryView, Settings } from "./types";
+import type { AsCard, Brief, CompareT, Country, CountryView, Settings } from "./types";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -54,6 +54,8 @@ export const api = {
     get<CountryView>(
       `/api/country/${s.cc}?mode=${s.mode}&stubs=${s.stubs}&p2p=${s.p2p}&size_by=${s.sizeBy}`,
     ),
+  compare: (a: string, b: string, mode: string, sizeBy: string) =>
+    get<CompareT>(`/api/compare?a=${a}&b=${b}&mode=${mode}&size_by=${sizeBy}`),
   as: (asn: number, cc: string, mode: string) => get<AsCard>(`/api/as/${asn}?cc=${cc}&mode=${mode}`),
   search: (q: string) => get<Brief[]>(`/api/search?q=${encodeURIComponent(q)}`),
 };

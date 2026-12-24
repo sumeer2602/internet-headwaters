@@ -120,4 +120,44 @@ export type Settings = {
   colorBy: "type" | "layer";
   canvas: "hierarchy" | "flow";
   bundle: boolean;
+  /** Second country for the comparison flow, or null. */
+  vs: string | null;
+};
+
+export type CompareSide = {
+  cc: string;
+  name: string;
+  metric: string;
+  total: number;
+  n_domestic: number;
+  n_exits: number;
+  top3_share: number;
+  state_owned_exit_share: number;
+  /** Share of this country that leaves through networks of the other country. */
+  via_other_share: number;
+  /** Share that leaves through foreign upstreams both countries use. */
+  shared_share: number;
+  no_foreign_share: number;
+  n_upstreams: number;
+};
+export type CompareNode = { id: string; asn: number | null; name: string; cc: string | null; type: string; state_owned: boolean };
+export type CompareExit = CompareNode & { share: number };
+export type CompareMid = CompareNode & {
+  group: "a_only" | "shared" | "b_only" | "other" | "none";
+  /** Set when the upstream is a network of one of the two countries. */
+  home: "a" | "b" | null;
+  a_share: number;
+  b_share: number;
+};
+export type CompareLink = { side: "a" | "b"; source: string; target: string; value: number };
+export type CompareT = {
+  snapshot: string;
+  mode: string;
+  size_by: string;
+  a: CompareSide;
+  b: CompareSide;
+  n_shared: number;
+  exits: { a: CompareExit[]; b: CompareExit[] };
+  middle: CompareMid[];
+  links: CompareLink[];
 };
