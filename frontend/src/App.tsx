@@ -7,12 +7,21 @@ import GraphView from "./components/GraphView";
 import Summary from "./components/Summary";
 import AsCard from "./components/AsCard";
 import Flow from "./components/Flow";
+import CompareFlow from "./components/CompareFlow";
+import { CountryPicker } from "./components/TopBar";
 import BriefText from "./components/BriefText";
 import { exportCSV, exportFlowSVG, exportGraphML, exportJSON, exportPNG } from "./export";
 import { TYPE_LABELS } from "./colors";
 import { activeFilters as listFilters, clampRail, cleared, readUrl, urlFor } from "./state";
 
 const RAIL_KEY = "hw.railWidth";
+
+/** Apply a settings change; picking the comparison country as the main one ends the comparison. */
+function withPatch(s: Settings, patch: Partial<Settings>): Settings {
+  const n = { ...s, ...patch };
+  if (n.vs && n.vs === n.cc) n.vs = null;
+  return n;
+}
 
 function initialRail(): number {
   const saved = Number(localStorage.getItem(RAIL_KEY));
@@ -179,7 +188,7 @@ export default function App() {
     <div className={`app ${dragging ? "dragging" : ""}`}>
       <TopBar
         settings={settings}
-        set={(patch) => setSettings((s) => ({ ...s, ...patch }))}
+        set={(patch) => setSettings((s) => withPatch(s, patch))}
         countries={countries}
         onSearchPick={navigate}
         onExport={onExport}
@@ -230,6 +239,32 @@ export default function App() {
                   {c === "hierarchy" ? "Hierarchy" : "Flow"}
                 </button>
               ))}
+              {settings.canvas === "flow" && (
+                <div className="cmp-controls">
+                  <CountryPicker
+                    className="cmp-picker"
+                    value={settings.vs}
+                    countries={countries}
+                    exclude={settings.cc}
+                    placeholder="Compare with…"
+                    onPick={(vs) => setSettings((s) => withPatch(s, { vs }))}
+                  />
+                  {settings.vs && (
+                    <>
+                      <button
+                        className="cmp-btn"
+                        title="Swap the two countries"
+                        onClick={() => setSettings((s) => (s.vs ? withPatch(s, { cc: s.vs, vs: s.cc }) : s))}
+                      >
+                        ⇄
+                      </button>
+                      <button className="cmp-btn" title="End the comparison" onClick={() => setSettings((s) => ({ ...s, vs: null }))}>
+                        ✕
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
               {settings.canvas === "hierarchy" && (
                 <button
                   className={`bundle-btn ${settings.bundle ? "on" : ""}`}
@@ -241,7 +276,10 @@ export default function App() {
               )}
             </div>
           )}
-          {view && settings.canvas === "flow" && <Flow view={view} onPick={navigate} />}
+          {view && settings.canvas === "flow" && !settings.vs && <Flow view={view} onPick={navigate} />}
+          {view && settings.canvas === "flow" && settings.vs && (
+            <CompareFlow a={settings.cc} b={settings.vs} mode={settings.mode} sizeBy={settings.sizeBy} onPick={navigate} />
+          )}
           {view && settings.canvas === "hierarchy" && (
             <GraphView
               view={view}

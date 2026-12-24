@@ -23,7 +23,16 @@ function useOutside(ref: React.RefObject<HTMLElement>, close: () => void) {
   }, [ref, close]);
 }
 
-function CountryPicker({ value, countries, onPick }: { value: string; countries: Country[]; onPick: (cc: string) => void }) {
+export function CountryPicker({ value, countries, onPick, placeholder, exclude, className }: {
+  value: string | null;
+  countries: Country[];
+  onPick: (cc: string) => void;
+  /** Shown when no country is picked. */
+  placeholder?: string;
+  /** A country that cannot be picked (for example the one already shown). */
+  exclude?: string;
+  className?: string;
+}) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const ref = useRef<HTMLDivElement>(null);
@@ -31,18 +40,18 @@ function CountryPicker({ value, countries, onPick }: { value: string; countries:
   const cur = countries.find((c) => c.cc === value);
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return countries.filter((c) => !s || c.name.toLowerCase().includes(s) || c.cc.toLowerCase() === s);
-  }, [q, countries]);
+    return countries.filter((c) => c.cc !== exclude && (!s || c.name.toLowerCase().includes(s) || c.cc.toLowerCase() === s));
+  }, [q, countries, exclude]);
   const pick = (cc: string) => {
     onPick(cc);
     setOpen(false);
     setQ("");
   };
   return (
-    <div className="picker" ref={ref}>
+    <div className={`picker ${className ?? ""}`} ref={ref}>
       <button className="picker-btn" onClick={() => setOpen(!open)}>
-        <span className="flag">{flag(value)}</span>
-        <span className="cname">{cur?.name ?? value}</span>
+        {value && <span className="flag">{flag(value)}</span>}
+        <span className="cname">{value ? cur?.name ?? value : placeholder ?? "Pick a country"}</span>
         <span className="caret">▾</span>
       </button>
       {open && (
