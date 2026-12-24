@@ -15,7 +15,7 @@ const page = await browser.newPage({ viewport: { width: 1512, height: 900 }, dev
 for (const [name, path, wait] of shots) {
   await page.goto(base + path);
   await page.locator(".rail h1").waitFor();
-  if (wait) await page.locator(wait).waitFor();
+  if (wait) await page.locator(wait).first().waitFor();
   await page.waitForTimeout(2500);
   await page.screenshot({ path: out + name });
   console.log("saved", out + name);
