@@ -312,6 +312,39 @@ def country(request: Request, cc: str, snapshot: str | None = None,
     return Response(body, media_type="application/json")
 
 
+@app.get("/api/compare")
+def compare(request: Request, a: str = Query(..., min_length=2, max_length=2), b: str = Query(..., min_length=2, max_length=2),
+            snapshot: str | None = None, mode: str = Query("geo", pattern="^(geo|reg)$"),
+            size_by: str = Query("users", pattern="^(users|v4)$")):
+    """Comparison flow of two countries. Computed on demand, cached, and limited like custom views."""
+    for cc in (a, b):
+        if not (cc.isascii() and cc.isalpha()):
+            raise HTTPException(400, "countries must be two letter codes")
+    a, b = a.upper(), b.upper()
+    if a == b:
+        raise HTTPException(400, "pick two different countries")
+    s = snap(snapshot)
+    for cc in (a, b):
+        if not s.domestic(cc, mode):
+            raise HTTPException(404, f"no ASes found for {cc}")
+    key = (s.name, "compare", a, b, mode, size_by)
+    hit = views.get(key)
+    if hit is None:
+        if not buckets.hit(client_id(request), "compute", COMPUTE_PER_MIN):
+            raise HTTPException(429, "too many custom views, try again in a minute")
+        if not compute_slots.acquire(timeout=30):
+            raise HTTPException(503, "busy, try again shortly")
+        try:
+            hit = views.get(key)
+            if hit is None:
+                v = s.compare(a, b, mode=mode, size_by=size_by)
+                hit = (encode(v), len(v["links"]))
+                views.put(key, hit)
+        finally:
+            compute_slots.release()
+    return Response(hit[0], media_type="application/json")
+
+
 @app.get("/api/as/{asn}")
 def as_card(asn: int = ApiPath(..., ge=0, le=4_294_967_295, description="32 bit AS number"),
             cc: str | None = Query(None, max_length=2), snapshot: str | None = None,

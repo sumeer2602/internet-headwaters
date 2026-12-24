@@ -94,6 +94,30 @@ def test_whereami_uses_the_cloudflare_country_only_from_a_trusted_proxy(client, 
     assert "no-store" in r.headers["cache-control"] and "public" not in r.headers["cache-control"]
 
 
+def test_compare_endpoint(client):
+    api.buckets.counts.clear()
+    r = client.get("/api/compare?a=af&b=PK")
+    assert r.status_code == 200
+    c = r.json()
+    assert c["a"]["cc"] == "AF" and c["b"]["cc"] == "PK"
+    # Afghanistan leans on Pakistani networks; the reverse is close to zero.
+    assert c["a"]["via_other_share"] > 0.2 and c["b"]["via_other_share"] < 0.01
+    assert any(m["home"] == "b" for m in c["middle"])
+    for k in "ab":
+        assert sum(x["share"] for x in c["exits"][k]) == pytest.approx(1.0, abs=1e-6)
+        assert sum(m[f"{k}_share"] for m in c["middle"]) == pytest.approx(1.0, abs=1e-6)
+    assert len(c["middle"]) <= 8 + 5 + 5 + 2 and all(len(c["exits"][k]) <= 9 for k in "ab")
+    # Cached: a second request is free and identical.
+    assert client.get("/api/compare?a=AF&b=PK").content == r.content
+    # The largest pair still answers.
+    assert client.get("/api/compare?a=US&b=IN").status_code == 200
+    for q, code in [("a=PK&b=PK", 400), ("a=PK&b=Q1", 400), ("a=PK&b=XX", 404), ("a=PK", 422),
+                    ("a=PKX&b=AF", 422), ("a=PK&b=AF&mode=zz", 422), ("a=PK&b=AF&size_by=x", 422),
+                    ("a=../&b=AF", 422)]:
+        assert client.get(f"/api/compare?{q}").status_code == code, q
+    api.buckets.counts.clear()
+
+
 def test_api_rate_limit(client, monkeypatch):
     monkeypatch.setattr(api, "API_PER_MIN", 5)
     api.buckets.counts.clear()

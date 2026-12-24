@@ -368,11 +368,16 @@ class Snapshot:
         memo[a] = res
         return res
 
-    def _flow_model(self, cc: str, D: set[int], role: dict, size_by: str, top: int = 8) -> tuple[dict, dict]:
+    def _weights(self, cc: str, D: set[int], size_by: str):
+        """Weight per domestic AS for the flow model, falling back to addresses when the country has no user data."""
         weight_of = (lambda a: self.users_in(a, cc)) if size_by == "users" else (lambda a: self.v4_in(a, cc))
         metric = size_by
         if sum(weight_of(a) for a in D) == 0:          # no APNIC data for this country
             weight_of, metric = (lambda a: self.v4_in(a, cc)), "v4"
+        return weight_of, metric
+
+    def _flow_model(self, cc: str, D: set[int], role: dict, size_by: str, top: int = 8) -> tuple[dict, dict]:
+        weight_of, metric = self._weights(cc, D, size_by)
         memo: dict = {}
         # Two partial sums are enough for every column of the flow:
         #   xo[(exit, origin)] and xf[(exit, foreign)]. A full (origin, exit, foreign) table is much bigger.
@@ -467,6 +472,107 @@ class Snapshot:
             "state_owned_exit_share": sum(v for x, v in exits if self.info.get(x, {}).get("state_owned")) / total,
         }
         return flow, brief
+
+    # ------------------------------------------------------------ comparison
+    def _exit_foreign(self, cc: str, mode: str, size_by: str) -> tuple[set[int], dict, float, str]:
+        """The flow model for one country, reduced to {(exit AS, foreign upstream or None): weight}."""
+        D = self.domestic(cc, mode)
+        weight_of, metric = self._weights(cc, D, size_by)
+        memo: dict = {}
+        xf: dict = defaultdict(float)
+        for o in D:
+            w = weight_of(o)
+            if w <= 0:
+                continue
+            for (x, f), frac in self._exit_dist(D, memo, o, set()).items():
+                xf[(x, f)] += w * frac
+        return D, xf, sum(xf.values()), metric
+
+    def compare(self, a: str, b: str, mode: str = "geo", size_by: str = "users",
+                top_exits: int = 8, top_shared: int = 8, top_only: int = 5) -> dict:
+        """Two countries' flows meeting in one column of foreign upstreams.
+
+        Each side is normalised to its own total, so a share always means "share of this country's
+        users (or addresses)". The middle column lists upstreams only A uses, upstreams both use, and
+        upstreams only B uses, in that order. An upstream that is itself a network of the other country
+        is marked with `home`: that is direct dependence of one country on the other.
+        """
+        a, b = a.upper(), b.upper()
+        side: dict = {}
+        for k, cc in (("a", a), ("b", b)):
+            D, xf, total, metric = self._exit_foreign(cc, mode, size_by)
+            side[k] = {"cc": cc, "D": D, "total": total, "metric": metric,
+                       "xf": {key: v / total for key, v in xf.items()} if total > 0 else {}}
+
+        up = {k: defaultdict(float) for k in "ab"}
+        ex = {k: defaultdict(float) for k in "ab"}
+        for k in "ab":
+            for (x, f), s in side[k]["xf"].items():
+                up[k][f] += s
+                ex[k][x] += s
+
+        shared = {f for f in up["a"] if f is not None and f in up["b"]}
+        only = {k: {f for f in up[k] if f is not None and f not in shared} for k in "ab"}
+
+        def ranked(fs, score):
+            return sorted(fs, key=lambda f: (-score(f), f))
+        keep_shared = ranked(shared, lambda f: up["a"][f] + up["b"][f])[:top_shared]
+        keep_only = {k: ranked(only[k], lambda f, k=k: up[k][f])[:top_only] for k in "ab"}
+        kept = set(keep_shared) | set(keep_only["a"]) | set(keep_only["b"])
+
+        def mid_id(f):
+            return "u:none" if f is None else (f"u:{f}" if f in kept else "u:other")
+
+        def info_node(asn):
+            i = self.info.get(asn, {})
+            return {"asn": asn, "name": i.get("name") or f"AS{asn}", "cc": i.get("geo_cc"),
+                    "type": i.get("type") or "unknown", "state_owned": bool(i.get("state_owned"))}
+
+        middle = []
+        for group, fs in (("a_only", keep_only["a"]), ("shared", keep_shared), ("b_only", keep_only["b"])):
+            for f in fs:
+                home = "b" if f in side["b"]["D"] else "a" if f in side["a"]["D"] else None
+                middle.append({"id": mid_id(f), "group": group, "home": home, **info_node(f),
+                               "a_share": up["a"].get(f, 0.0), "b_share": up["b"].get(f, 0.0)})
+        rest = {k: sum(v for f, v in up[k].items() if f is not None and f not in kept) for k in "ab"}
+        if rest["a"] > 0 or rest["b"] > 0:
+            middle.append({"id": "u:other", "group": "other", "home": None, "asn": None, "name": "Other foreign upstreams",
+                           "cc": None, "type": "other", "state_owned": False, "a_share": rest["a"], "b_share": rest["b"]})
+        if up["a"].get(None, 0) > 0 or up["b"].get(None, 0) > 0:
+            middle.append({"id": "u:none", "group": "none", "home": None, "asn": None,
+                           "name": "No foreign upstream (top tier or peering only)", "cc": None, "type": "unknown",
+                           "state_owned": False, "a_share": up["a"].get(None, 0.0), "b_share": up["b"].get(None, 0.0)})
+
+        exits: dict = {}
+        links = []
+        for k in "ab":
+            top = {x for x, _ in sorted(ex[k].items(), key=lambda kv: (-kv[1], kv[0]))[:top_exits]}
+            xid = lambda x, k=k: f"{k}x:{x}" if x in top else f"{k}x:other"   # noqa: E731
+            exits[k] = [{"id": xid(x), **info_node(x), "share": ex[k][x]} for x in sorted(top, key=lambda x: (-ex[k][x], x))]
+            other = sum(v for x, v in ex[k].items() if x not in top)
+            if other > 0:
+                exits[k].append({"id": f"{k}x:other", "asn": None, "name": "Other exits", "cc": None,
+                                 "type": "other", "state_owned": False, "share": other})
+            agg: dict = defaultdict(float)
+            for (x, f), s in side[k]["xf"].items():
+                agg[(xid(x), mid_id(f))] += s
+            links += [{"side": k, "source": s, "target": t, "value": v} for (s, t), v in agg.items() if v > 0]
+
+        def summary(k, other):
+            xs = sorted(ex[k].values(), reverse=True)
+            return {
+                "cc": side[k]["cc"], "name": self.countries.get(side[k]["cc"], side[k]["cc"]),
+                "metric": side[k]["metric"], "total": side[k]["total"], "n_domestic": len(side[k]["D"]),
+                "n_exits": sum(1 for v in xs if v >= 0.001), "top3_share": sum(xs[:3]),
+                "state_owned_exit_share": sum(v for x, v in ex[k].items() if self.info.get(x, {}).get("state_owned")),
+                "via_other_share": sum(v for f, v in up[k].items() if f is not None and f in side[other]["D"]),
+                "shared_share": sum(up[k][f] for f in shared),
+                "no_foreign_share": up[k].get(None, 0.0),
+                "n_upstreams": sum(1 for f in up[k] if f is not None),
+            }
+        return {"snapshot": self.name, "mode": mode, "size_by": size_by,
+                "a": summary("a", "b"), "b": summary("b", "a"), "n_shared": len(shared),
+                "exits": exits, "middle": middle, "links": links}
 
     # ------------------------------------------------------------ layout
     @staticmethod
