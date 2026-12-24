@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Internet Headwaters</title>
+  <defs>
+    <linearGradient id="river" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7dd3fc"/>
+      <stop offset="1" stop-color="#0ea5e9"/>
+    </linearGradient>
+  </defs>
+  <path d="M5 50 L23 22 L31 32 L42 13 L59 50 Z" fill="#1e293b" stroke="#94a3b8" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M42 15 C37 25 47 31 38 39 C31 45 36 51 29 59" fill="none" stroke="url(#river)" stroke-width="4" stroke-linecap="round"/>
+  <g stroke="#f59e0b" stroke-width="2" stroke-linecap="round" opacity="0.9">
+    <path d="M14 36 L26 36"/>
+    <path d="M10 43 L24 43"/>
+    <path d="M46 36 L52 36"/>
+    <path d="M47 43 L55 43"/>
+  </g>
+  <circle cx="42" cy="13" r="3.6" fill="#f59e0b"/>
+</svg>

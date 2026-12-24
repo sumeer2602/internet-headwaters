@@ -1,0 +1,14 @@
+[Unit]
+Description=internet-headwaters API and frontend (bound to the tailscale IP only, not the public interface)
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=%h/research/internet-headwaters
+# 100.66.150.1 is workstation's tailscale IPv4. If tailscale is not up yet at boot the bind fails and systemd retries.
+ExecStart=%h/research/internet-headwaters/.venv/bin/uvicorn headwaters.api:app --host 100.66.150.1 --port 8100 --workers 1 --log-level info
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target
